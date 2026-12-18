@@ -364,4 +364,41 @@ class ApiService {
           if (refresh) 'refresh': '1',
         },
       );
+
+  Future<Map<String, dynamic>> getStudentDevelopment({
+    int page = 1,
+    int limit = 15,
+  }) =>
+      _get(
+        '/api/mobile/student-development',
+        query: {'page': '$page', 'limit': '$limit'},
+      );
+
+  Future<Map<String, dynamic>> getStudentDevelopmentOptions() =>
+      _get('/api/mobile/student-development/options');
+
+  Future<Map<String, dynamic>> createStudentObservation(
+    Map<String, dynamic> payload,
+  ) async {
+    final uri = Uri.parse('$_baseUrl/api/mobile/student-development/store');
+    final resp = await http
+        .post(
+          uri,
+          headers: {
+            ..._authHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode == 401) {
+      await logout();
+      throw Exception('Sesi berakhir, silakan login ulang.');
+    }
+    if (resp.statusCode != 200 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Gagal menyimpan observasi');
+    }
+    return data;
+  }
 }

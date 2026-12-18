@@ -8,6 +8,7 @@ import '../widgets/common_views.dart';
 import 'kalender_akademik_page.dart';
 import 'notifications_page.dart';
 import 'berita_page.dart';
+import 'perkembangan_santri_page.dart';
 
 class _MenuFeature {
   final String id;
@@ -61,6 +62,13 @@ const List<_MenuFeature> _allMenuFeatures = [
     icon: Icons.verified_rounded,
     color: Color(0xFFD97706),
     targetTab: 4,
+  ),
+  _MenuFeature(
+    id: 'perkembangan',
+    label: 'Perkembangan\nSantri',
+    category: 'KMI',
+    icon: Icons.psychology_alt_rounded,
+    color: Color(0xFF7C3AED),
   ),
   _MenuFeature(
     id: 'izin',
@@ -206,6 +214,17 @@ class DashboardTabState extends State<DashboardTab> {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => KalenderAkademikPage(
+            api: widget.api,
+            themeController: widget.themeController,
+          ),
+        ),
+      );
+      return;
+    }
+    if (f.id == 'perkembangan') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PerkembanganSantriPage(
             api: widget.api,
             themeController: widget.themeController,
           ),
