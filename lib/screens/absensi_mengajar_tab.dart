@@ -37,6 +37,7 @@ class AbsensiMengajarTabState extends State<AbsensiMengajarTab> {
   ];
 
   late DateTime _date;
+  bool _refreshing = false;
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
@@ -75,8 +76,29 @@ class AbsensiMengajarTabState extends State<AbsensiMengajarTab> {
       widget.api.fetchAbsensiMengajar(date: _dateKey);
 
   Future<void> _refresh() async {
-    setState(() => _future = _load());
-    await _future;
+    if (_refreshing) return;
+    HapticFeedback.selectionClick();
+    final next = _load();
+    setState(() {
+      _refreshing = true;
+      _future = next;
+    });
+    try {
+      await next;
+      if (mounted) {
+        showRefreshNotice(context, 'Absensi mengajar berhasil diperbarui.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui absensi mengajar.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   void _stepDay(int delta) {
@@ -101,6 +123,7 @@ class AbsensiMengajarTabState extends State<AbsensiMengajarTab> {
       title: 'Absensi Mengajar',
       onBack: widget.onBack,
       onRefresh: _refresh,
+      refreshing: _refreshing,
       headerBottom: ThemedDailyNavigator(
         dateLabel: _dateLabel,
         isToday: _isToday,

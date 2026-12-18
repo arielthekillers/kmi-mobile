@@ -33,7 +33,7 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
     _loadInitial();
   }
 
-  Future<void> _loadInitial() async {
+  Future<void> _loadInitial({bool notify = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -54,14 +54,26 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
         _hasMore = res['has_more'] == true;
         _loading = false;
       });
+      if (notify) {
+        showRefreshNotice(context, 'Data perkembangan santri diperbarui.');
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
       });
+      if (notify) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui data perkembangan santri.',
+          isError: true,
+        );
+      }
     }
   }
+
+  Future<void> _refresh() => _loadInitial(notify: true);
 
   Future<void> _loadMore() async {
     if (_loadingMore || !_hasMore) return;
@@ -136,7 +148,7 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
         themeController: widget.themeController,
         title: 'Perkembangan Santri',
         onBack: () => Navigator.of(context).pop(),
-        onRefresh: _loadInitial,
+        onRefresh: _refresh,
         refreshing: _loading,
         body: Builder(
           builder: (context) {
@@ -148,7 +160,7 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
             }
 
             return RefreshIndicator(
-              onRefresh: _loadInitial,
+              onRefresh: _refresh,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 90),
@@ -250,15 +262,36 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
                       final content = it['content']?.toString() ?? '';
                       final subject = it['subject_name']?.toString() ?? '';
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Material(
                           color: cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: cardBorder),
-                        ),
-                        child: Row(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(color: cardBorder),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              final id = int.tryParse(
+                                      it['id']?.toString() ?? '') ??
+                                  0;
+                              if (id <= 0) return;
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => PerkembanganSantriDetailPage(
+                                    api: widget.api,
+                                    themeController: widget.themeController,
+                                    observationId: id,
+                                    initialItem: it,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             CircleAvatar(
@@ -369,6 +402,9 @@ class _PerkembanganSantriPageState extends State<PerkembanganSantriPage> {
                               ),
                             ),
                           ],
+                        ),
+                            ),
+                          ),
                         ),
                       );
                     }),
@@ -1334,6 +1370,359 @@ class _SegmentPill extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class PerkembanganSantriDetailPage extends StatefulWidget {
+  final ApiService api;
+  final ThemeController themeController;
+  final int observationId;
+  final Map<String, dynamic> initialItem;
+
+  const PerkembanganSantriDetailPage({
+    super.key,
+    required this.api,
+    required this.themeController,
+    required this.observationId,
+    required this.initialItem,
+  });
+
+  @override
+  State<PerkembanganSantriDetailPage> createState() =>
+      _PerkembanganSantriDetailPageState();
+}
+
+class _PerkembanganSantriDetailPageState
+    extends State<PerkembanganSantriDetailPage> {
+  final _respCtrl = TextEditingController();
+  late Map<String, dynamic> _obs;
+  List<Map<String, dynamic>> _responses = [];
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _obs = Map<String, dynamic>.from(widget.initialItem);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _respCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool notify = false}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res =
+          await widget.api.getStudentDevelopmentDetail(widget.observationId);
+      if (!mounted) return;
+      setState(() {
+        if (res['observation'] is Map) {
+          _obs = Map<String, dynamic>.from(res['observation'] as Map);
+        }
+        _responses = (res['responses'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _loading = false;
+      });
+      if (notify) {
+        showRefreshNotice(context, 'Detail observasi diperbarui.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _sendResponse() async {
+    final text = _respCtrl.text.trim();
+    if (text.isEmpty || _sending) return;
+    HapticFeedback.selectionClick();
+    setState(() => _sending = true);
+    try {
+      await widget.api.addStudentObservationResponse(
+        widget.observationId,
+        text,
+      );
+      _respCtrl.clear();
+      await _load();
+      if (mounted) {
+        showRefreshNotice(context, 'Tanggapan berhasil ditambahkan.');
+      }
+    } catch (e) {
+      if (mounted) {
+        showRefreshNotice(
+          context,
+          e.toString().replaceFirst('Exception: ', ''),
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Color _typeColor(String type) {
+    return switch (type) {
+      'Positif' => const Color(0xFF059669),
+      'Perhatian' => const Color(0xFFD97706),
+      _ => const Color(0xFF2563EB),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF161B22) : const Color(0xFFF8FAFC);
+    final cardBorder =
+        isDark ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade200;
+    final fieldFill =
+        isDark ? const Color(0xFF161B22) : const Color(0xFFF3F4F6);
+    final muted = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
+    final isCollective = _obs['is_collective'] == true;
+    final type = _obs['type']?.toString() ?? 'Informasi';
+    final typeColor = _typeColor(type);
+    final categoryName = _obs['category_name']?.toString() ?? 'Umum';
+    final targetLabel = _obs['target_label']?.toString() ?? '-';
+    final dateLabel = _obs['date_label']?.toString() ?? '';
+    final content = _obs['content']?.toString() ?? '';
+    final ctxText = _obs['context']?.toString() ?? '';
+    final subject = _obs['subject_name']?.toString() ?? '';
+
+    return Scaffold(
+      body: ThemedTabScaffold(
+        themeController: widget.themeController,
+        title: 'Detail Observasi',
+        onBack: () => Navigator.of(context).pop(),
+        onRefresh: () => _load(notify: true),
+        refreshing: _loading,
+        body: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _Pill(
+                              label: isCollective ? 'Kolektif' : 'Personal',
+                              color: const Color(0xFF6366F1),
+                              isDark: isDark,
+                            ),
+                            _Pill(
+                              label: type,
+                              color: typeColor,
+                              isDark: isDark,
+                            ),
+                            _Pill(
+                              label: categoryName,
+                              color: Colors.blueGrey,
+                              isDark: isDark,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          targetLabel,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subject.isNotEmpty
+                              ? '$dateLabel • $subject'
+                              : dateLabel,
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          content,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.55,
+                            color: isDark
+                                ? Colors.grey.shade200
+                                : Colors.grey.shade800,
+                          ),
+                        ),
+                        if (ctxText.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: cs.primary
+                                  .withValues(alpha: isDark ? 0.12 : 0.06),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Konteks / Tindak Lanjut',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.primary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  ctxText,
+                                  style: const TextStyle(
+                                      fontSize: 12.5, height: 1.45),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Tanggapan & Catatan Lanjutan (${_responses.length})',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_loading && _responses.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_error != null && _responses.isEmpty)
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: Colors.redAccent),
+                    )
+                  else if (_responses.isEmpty)
+                    Text(
+                      'Belum ada tanggapan lanjutan.',
+                      style: TextStyle(fontSize: 12.5, color: muted),
+                    )
+                  else
+                    ..._responses.map((r) => Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: cardBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    r['user_name']?.toString() ?? 'Pengguna',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    r['date_label']?.toString() ?? '',
+                                    style: TextStyle(fontSize: 11, color: muted),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                r['content']?.toString() ?? '',
+                                style: const TextStyle(
+                                    fontSize: 13, height: 1.45),
+                              ),
+                            ],
+                          ),
+                        )),
+                ],
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  MediaQuery.of(context).viewInsets.bottom + 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _respCtrl,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'Tulis tanggapan...',
+                          hintStyle: TextStyle(fontSize: 12.5, color: muted),
+                          filled: true,
+                          fillColor: fieldFill,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 11),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(13),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _sending ? null : _sendResponse,
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

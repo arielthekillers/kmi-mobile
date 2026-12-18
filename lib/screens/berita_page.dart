@@ -48,12 +48,22 @@ class _BeritaListPageState extends State<BeritaListPage> {
         _hasMore = res['has_more'] == true || list.length >= _pageSize;
         _loading = false;
       });
+      if (refresh) {
+        showRefreshNotice(context, 'Daftar berita berhasil diperbarui.');
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
       });
+      if (refresh) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui berita.',
+          isError: true,
+        );
+      }
     }
   }
 
@@ -105,50 +115,49 @@ class _BeritaListPageState extends State<BeritaListPage> {
         isDark ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade200;
 
     return Scaffold(
-      backgroundColor: headerColors.first,
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: headerColors,
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Berita Pondok',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: headerColors,
+          ),
+        ),
+        child: CustomPaint(
+          painter: HeaderTexturePainter(isDark: isDark),
+          child: Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white, size: 20),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'Berita Pondok',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh_rounded,
-                          color: Colors.white, size: 22),
-                      onPressed: _refresh,
-                    ),
-                  ],
+                      IconButton(
+                        icon: const Icon(Icons.refresh_rounded,
+                            color: Colors.white, size: 22),
+                        onPressed: _refresh,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
           Expanded(
             child: Container(
               decoration: BoxDecoration(
@@ -320,6 +329,8 @@ class _BeritaListPageState extends State<BeritaListPage> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
@@ -367,46 +378,45 @@ class BeritaDetailPage extends StatelessWidget {
         .toList();
 
     return Scaffold(
-      backgroundColor: headerColors.first,
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: headerColors,
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Baca Berita',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: headerColors,
+          ),
+        ),
+        child: CustomPaint(
+          painter: HeaderTexturePainter(isDark: isDark),
+          child: Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 16),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white, size: 20),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'Baca Berita',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
+                      const SizedBox(width: 48),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
           Expanded(
             child: Container(
               decoration: BoxDecoration(
@@ -508,6 +518,8 @@ class BeritaDetailPage extends StatelessWidget {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

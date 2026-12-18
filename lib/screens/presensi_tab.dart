@@ -36,7 +36,25 @@ class PresensiTabState extends State<PresensiTab> {
     'Des',
   ];
 
+  List<({String key, String label, IconData icon})> get _activePrayers {
+    final gender =
+        (widget.api.user?['jenis_kelamin']?.toString() ?? '').toLowerCase();
+    final isMaleFriday =
+        _date.weekday == DateTime.friday && gender != 'perempuan';
+
+    return [
+      const (key: 'subuh', label: 'Subuh', icon: Icons.wb_twilight_rounded),
+      isMaleFriday
+          ? const (key: 'jumat', label: 'Jumat', icon: Icons.mosque_rounded)
+          : const (key: 'dzuhur', label: 'Dzuhur', icon: Icons.wb_sunny_rounded),
+      const (key: 'ashar', label: 'Ashar', icon: Icons.light_mode_rounded),
+      const (key: 'maghrib', label: 'Maghrib', icon: Icons.nights_stay_rounded),
+      const (key: 'isya', label: 'Isya', icon: Icons.bedtime_rounded),
+    ];
+  }
+
   late DateTime _date;
+  bool _refreshing = false;
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
@@ -77,8 +95,29 @@ class PresensiTabState extends State<PresensiTab> {
       widget.api.fetchPresensi(date: _dateKey);
 
   Future<void> _refresh() async {
-    setState(() => _future = _load());
-    await _future;
+    if (_refreshing) return;
+    HapticFeedback.selectionClick();
+    final next = _load();
+    setState(() {
+      _refreshing = true;
+      _future = next;
+    });
+    try {
+      await next;
+      if (mounted) {
+        showRefreshNotice(context, 'Riwayat presensi berhasil diperbarui.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui riwayat presensi.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   void _stepDay(int delta) {
@@ -100,6 +139,21 @@ class PresensiTabState extends State<PresensiTab> {
     if (cat == 'sholat' || name.contains('sholat')) return 'sholat';
     if (cat == 'incidental' || cat == 'insidentil') return 'insidentil';
     return 'kmi';
+  }
+
+  Map<String, dynamic>? _findPrayerLog(
+      List<Map<String, dynamic>> sholatItems, String prayerKey) {
+    for (final it in sholatItems) {
+      final name = (it['event_name']?.toString() ?? '').toLowerCase();
+      if (name.contains(prayerKey)) return it;
+      if (prayerKey == 'jumat' &&
+          (name.contains("jum'at") || name.contains('jumat'))) {
+        return it;
+      }
+      if (prayerKey == 'dzuhur' && name.contains('zuhur')) return it;
+      if (prayerKey == 'ashar' && name.contains('asar')) return it;
+    }
+    return null;
   }
 
   String _formatTime(Map<String, dynamic> it) {
@@ -136,6 +190,7 @@ class PresensiTabState extends State<PresensiTab> {
       title: 'Riwayat Presensi',
       onBack: widget.onBack,
       onRefresh: _refresh,
+      refreshing: _refreshing,
       headerBottom: ThemedDailyNavigator(
         dateLabel: _dateLabel,
         isToday: _isToday,
@@ -155,14 +210,6 @@ class PresensiTabState extends State<PresensiTab> {
                   message: snap.error.toString(), onRetry: _refresh);
             }
             final items = snap.data ?? [];
-            if (items.isEmpty) {
-              return EmptyView(
-                icon: Icons.fingerprint_rounded,
-                message: _isToday
-                    ? 'Belum ada riwayat presensi Smart Tap pada hari ini.'
-                    : 'Tidak ada riwayat presensi Smart Tap pada $_dateLabel.',
-              );
-            }
 
             final sholatItems =
                 items.where((e) => _resolveGroup(e) == 'sholat').toList();
@@ -171,13 +218,15 @@ class PresensiTabState extends State<PresensiTab> {
             final insidentilItems =
                 items.where((e) => _resolveGroup(e) == 'insidentil').toList();
 
-            final sections = [
-              (
-                title: 'Absensi Sholat',
-                icon: Icons.mosque_rounded,
-                color: const Color(0xFF059669),
-                list: sholatItems,
-              ),
+            final prayers = _activePrayers;
+            int sholatHadirCount = 0;
+            for (final p in prayers) {
+              if (_findPrayerLog(sholatItems, p.key) != null) {
+                sholatHadirCount++;
+              }
+            }
+
+            final otherSections = [
               (
                 title: 'Absensi KMI',
                 icon: Icons.school_rounded,
@@ -196,17 +245,169 @@ class PresensiTabState extends State<PresensiTab> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 108),
               children: [
-                for (int sIdx = 0; sIdx < sections.length; sIdx++) ...[
-                  if (sIdx > 0) const SizedBox(height: 18),
+                // 1. Absensi Sholat (Always show all 5 prayers as cards)
+                _SectionHeader(
+                  title: 'Absensi Sholat',
+                  icon: Icons.mosque_rounded,
+                  color: const Color(0xFF059669),
+                  badgeText: '$sholatHadirCount/5',
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = 10.0;
+                    final cardWidth = (constraints.maxWidth - spacing) / 2;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: prayers.map((p) {
+                        final log = _findPrayerLog(sholatItems, p.key);
+                        final attended = log != null;
+                        final status = log?['status']?.toString() ?? 'on_time';
+                        final badge = _presensiBadge(status);
+                        final accent =
+                            attended ? badge.$2 : Colors.grey.shade500;
+                        final timeStr = attended ? _formatTime(log) : '--:--';
+
+                        final bg = attended
+                            ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+                            : (isDark
+                                ? const Color(0xFF10141B)
+                                : const Color(0xFFF1F5F9));
+                        final border = attended
+                            ? accent.withValues(alpha: isDark ? 0.55 : 0.45)
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.grey.shade200);
+
+                        return SizedBox(
+                          width: cardWidth,
+                          child: Container(
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: border,
+                                width: attended ? 1.3 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 30,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: attended
+                                            ? accent.withValues(
+                                                alpha: isDark ? 0.24 : 0.15)
+                                            : (isDark
+                                                ? Colors.white
+                                                    .withValues(alpha: 0.05)
+                                                : Colors.grey.shade200),
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      child: Icon(
+                                        p.icon,
+                                        size: 16,
+                                        color: attended
+                                            ? accent
+                                            : (isDark
+                                                ? Colors.grey.shade600
+                                                : Colors.grey.shade400),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        p.label,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: attended
+                                              ? null
+                                              : (isDark
+                                                  ? Colors.grey.shade600
+                                                  : Colors.grey.shade500),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      timeStr,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: attended
+                                            ? accent
+                                            : (isDark
+                                                ? Colors.grey.shade700
+                                                : Colors.grey.shade400),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2.5),
+                                      decoration: BoxDecoration(
+                                        color: attended
+                                            ? accent.withValues(
+                                                alpha: isDark ? 0.22 : 0.14)
+                                            : (isDark
+                                                ? Colors.white
+                                                    .withValues(alpha: 0.04)
+                                                : Colors.grey.shade200),
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                      child: Text(
+                                        attended
+                                            ? badge.$1
+                                            : (_isToday
+                                                ? 'Belum Tap'
+                                                : 'Tidak Hadir'),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: attended
+                                              ? accent
+                                              : (isDark
+                                                  ? Colors.grey.shade600
+                                                  : Colors.grey.shade500),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+
+                // 2. Absensi KMI & Insidentil
+                for (final sec in otherSections) ...[
+                  const SizedBox(height: 22),
                   _SectionHeader(
-                    title: sections[sIdx].title,
-                    icon: sections[sIdx].icon,
-                    color: sections[sIdx].color,
-                    count: sections[sIdx].list.length,
+                    title: sec.title,
+                    icon: sec.icon,
+                    color: sec.color,
+                    badgeText: '${sec.list.length}',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 10),
-                  ...sections[sIdx].list.map((it) {
+                  ...sec.list.map((it) {
                     final status = it['status']?.toString() ?? 'on_time';
                     final badge = _presensiBadge(status);
                     final timeStr = _formatTime(it);
@@ -227,8 +428,7 @@ class PresensiTabState extends State<PresensiTab> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 7),
                             decoration: BoxDecoration(
-                              color: sections[sIdx]
-                                  .color
+                              color: sec.color
                                   .withValues(alpha: isDark ? 0.18 : 0.10),
                               borderRadius: BorderRadius.circular(11),
                             ),
@@ -237,7 +437,7 @@ class PresensiTabState extends State<PresensiTab> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: sections[sIdx].color,
+                                color: sec.color,
                               ),
                             ),
                           ),
@@ -304,14 +504,14 @@ class _SectionHeader extends StatelessWidget {
   final String title;
   final IconData icon;
   final Color color;
-  final int count;
+  final String badgeText;
   final bool isDark;
 
   const _SectionHeader({
     required this.title,
     required this.icon,
     required this.color,
-    required this.count,
+    required this.badgeText,
     required this.isDark,
   });
 
@@ -344,7 +544,7 @@ class _SectionHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            '$count',
+            badgeText,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,

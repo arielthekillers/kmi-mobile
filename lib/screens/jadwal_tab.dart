@@ -65,13 +65,24 @@ class JadwalTabState extends State<JadwalTab> {
   Future<void> _refresh() async {
     if (_refreshing) return;
     HapticFeedback.selectionClick();
-    final next = widget.api.fetchJadwal();
+    final next = widget.api.fetchJadwal(forceRefresh: true);
     setState(() {
       _refreshing = true;
       _future = next;
     });
     try {
       await next;
+      if (mounted) {
+        showRefreshNotice(context, 'Jadwal mengajar berhasil diperbarui.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui jadwal mengajar.',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }

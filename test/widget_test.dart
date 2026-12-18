@@ -47,7 +47,7 @@ class _FakeApiService extends ApiService {
       ];
 
   @override
-  Future<List<Map<String, dynamic>>> fetchJadwal() async => [
+  Future<List<Map<String, dynamic>>> fetchJadwal({bool forceRefresh = false}) async => [
         {'day': 'Senin', 'hour': 3, 'mapel_nama': 'Tarbiyah', 'tingkat': '5', 'abjad': 'C Pa'},
       ];
 

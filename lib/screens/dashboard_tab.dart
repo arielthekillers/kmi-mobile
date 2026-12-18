@@ -280,11 +280,26 @@ class DashboardTabState extends State<DashboardTab> {
   }
 
   Future<void> _refresh() async {
+    final nextDash = widget.api.fetchDashboard();
+    final nextBerita = widget.api.getBerita(limit: 3, refresh: true);
     setState(() {
-      _future = widget.api.fetchDashboard();
-      _beritaFuture = widget.api.getBerita(limit: 3, refresh: true);
+      _future = nextDash;
+      _beritaFuture = nextBerita;
     });
-    await _future;
+    try {
+      await nextDash;
+      if (mounted) {
+        showRefreshNotice(context, 'Data beranda berhasil diperbarui.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui data beranda.',
+          isError: true,
+        );
+      }
+    }
   }
 
   @override

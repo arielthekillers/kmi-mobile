@@ -11,6 +11,7 @@ class ProfileTab extends StatefulWidget {
   final VoidCallback onOpenTheme;
   final VoidCallback onLogout;
   final VoidCallback onUserUpdated;
+  final VoidCallback? onBack;
 
   const ProfileTab({
     required this.api,
@@ -18,6 +19,7 @@ class ProfileTab extends StatefulWidget {
     required this.onOpenTheme,
     required this.onLogout,
     required this.onUserUpdated,
+    this.onBack,
   });
 
   @override
@@ -26,14 +28,17 @@ class ProfileTab extends StatefulWidget {
 
 class ProfileTabState extends State<ProfileTab> {
   bool _uploadingPhoto = false;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
-    _refreshProfile();
+    _refreshProfile(notify: false);
   }
 
-  Future<void> _refreshProfile() async {
+  Future<void> _refreshProfile({bool notify = true}) async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
     try {
       final res = await widget.api.fetchProfile();
       if (!mounted) return;
@@ -41,8 +46,19 @@ class ProfileTabState extends State<ProfileTab> {
         setState(() {});
         widget.onUserUpdated();
       }
+      if (notify) {
+        showRefreshNotice(context, 'Data profil berhasil diperbarui.');
+      }
     } catch (_) {
-      // Keep cached user if offline
+      if (notify && mounted) {
+        showRefreshNotice(
+          context,
+          'Gagal memperbarui data profil.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
     }
   }
 
@@ -310,11 +326,17 @@ class ProfileTabState extends State<ProfileTab> {
       ),
     );
 
-    return RefreshIndicator(
-      onRefresh: _refreshProfile,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-        children: [
+    return ThemedTabScaffold(
+      themeController: widget.themeController,
+      title: 'Profil Saya',
+      onBack: widget.onBack ?? () {},
+      onRefresh: () => _refreshProfile(notify: true),
+      refreshing: _refreshing,
+      body: RefreshIndicator(
+        onRefresh: () => _refreshProfile(notify: true),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 108),
+          children: [
           // Profile Summary Card
           Container(
             padding: const EdgeInsets.all(18),
@@ -560,6 +582,7 @@ class ProfileTabState extends State<ProfileTab> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

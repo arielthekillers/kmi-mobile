@@ -29,10 +29,24 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0;
+  final Set<int> _visitedTabs = {0};
+
+  void _selectTab(int idx) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _tabIndex = idx;
+      _visitedTabs.add(idx);
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.api.onSessionExpired = () {
+      if (mounted) {
+        widget.onLogout();
+      }
+    };
     PushNotificationService.instance.syncTokenWithServer(widget.api);
     PushNotificationService.instance.onNotificationOpened = () {
       if (!mounted) return;
@@ -44,6 +58,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    widget.api.onSessionExpired = null;
     PushNotificationService.instance.onNotificationOpened = null;
     super.dispose();
   }
@@ -162,63 +177,50 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = [
-      'Darussalam Mobile',
-      'Riwayat Presensi',
-      'Jadwal Mengajar',
-      'Absensi Mengajar',
-      'Tanqih I\'dad',
-      'Profil Saya',
-    ];
-
     final pages = [
       DashboardTab(
         api: widget.api,
         themeController: widget.themeController,
-        onNavigateTab: (idx) {
-          HapticFeedback.selectionClick();
-          setState(() => _tabIndex = idx);
-        },
+        onNavigateTab: _selectTab,
       ),
-      PresensiTab(
-        api: widget.api,
-        themeController: widget.themeController,
-        onBack: () {
-          HapticFeedback.selectionClick();
-          setState(() => _tabIndex = 0);
-        },
-      ),
-      JadwalTab(
-        api: widget.api,
-        themeController: widget.themeController,
-        onBack: () {
-          HapticFeedback.selectionClick();
-          setState(() => _tabIndex = 0);
-        },
-      ),
-      AbsensiMengajarTab(
-        api: widget.api,
-        themeController: widget.themeController,
-        onBack: () {
-          HapticFeedback.selectionClick();
-          setState(() => _tabIndex = 0);
-        },
-      ),
-      TanqihTab(
-        api: widget.api,
-        themeController: widget.themeController,
-        onBack: () {
-          HapticFeedback.selectionClick();
-          setState(() => _tabIndex = 0);
-        },
-      ),
-      ProfileTab(
-        api: widget.api,
-        themeController: widget.themeController,
-        onOpenTheme: _openThemeSheet,
-        onLogout: _confirmLogout,
-        onUserUpdated: () => setState(() {}),
-      ),
+      _visitedTabs.contains(1)
+          ? PresensiTab(
+              api: widget.api,
+              themeController: widget.themeController,
+              onBack: () => _selectTab(0),
+            )
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(2)
+          ? JadwalTab(
+              api: widget.api,
+              themeController: widget.themeController,
+              onBack: () => _selectTab(0),
+            )
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(3)
+          ? AbsensiMengajarTab(
+              api: widget.api,
+              themeController: widget.themeController,
+              onBack: () => _selectTab(0),
+            )
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(4)
+          ? TanqihTab(
+              api: widget.api,
+              themeController: widget.themeController,
+              onBack: () => _selectTab(0),
+            )
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(5)
+          ? ProfileTab(
+              api: widget.api,
+              themeController: widget.themeController,
+              onOpenTheme: _openThemeSheet,
+              onLogout: _confirmLogout,
+              onUserUpdated: () => setState(() {}),
+              onBack: () => _selectTab(0),
+            )
+          : const SizedBox.shrink(),
     ];
 
     // Floating dock shows 5 main destinations: Beranda(0), Presensi(1), Jadwal(2), Mengajar(3), Profil(5)
@@ -241,26 +243,12 @@ class _HomeShellState extends State<HomeShell> {
       },
       child: Scaffold(
         extendBody: true,
-        appBar: (_tabIndex == 5)
-            ? AppBar(
-                title: Text(titles[_tabIndex]),
-                leading: IconButton(
-                  tooltip: 'Kembali ke Beranda',
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _tabIndex = 0);
-                  },
-                ),
-              )
-            : null,
         body: IndexedStack(index: _tabIndex, children: pages),
         bottomNavigationBar: _FloatingBottomDock(
           selectedIndex: dockIndex,
           onSelect: (dockPos) {
-            HapticFeedback.selectionClick();
             const mapToPage = [0, 1, 2, 3, 5];
-            setState(() => _tabIndex = mapToPage[dockPos]);
+            _selectTab(mapToPage[dockPos]);
           },
         ),
       ),
