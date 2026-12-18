@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "101460573282",
+    "project_id": "kmi-mobile",
+    "storage_bucket": "kmi-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:101460573282:android:92aae032247913d593653b",
+        "android_client_info": {
+          "package_name": "id.ac.darussalambogor.kmi_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZR_qT6bu8BS3JF6_mTjsZ4JDmVa73lSo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
