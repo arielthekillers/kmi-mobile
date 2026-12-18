@@ -180,8 +180,12 @@ class ApiService {
     return items;
   }
 
-  Future<List<Map<String, dynamic>>> fetchPresensi({String? month}) async {
+  Future<List<Map<String, dynamic>>> fetchPresensi({
+    String? date,
+    String? month,
+  }) async {
     final data = await _get('/api/mobile/presensi', query: {
+      if (date != null && date.isNotEmpty) 'date': date,
       if (month != null && month.isNotEmpty) 'month': month,
     });
     return List<Map<String, dynamic>>.from(data['items'] ?? []);

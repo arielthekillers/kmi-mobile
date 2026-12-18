@@ -35,8 +35,15 @@ class _FakeApiService extends ApiService {
       };
 
   @override
-  Future<List<Map<String, dynamic>>> fetchPresensi({String? month}) async => [
-        {'event_name': 'Sholat Dzuhur', 'tapped_at': '2026-12-14 12:00', 'device_name': 'Masjid', 'status': 'on_time'},
+  Future<List<Map<String, dynamic>>> fetchPresensi({String? date, String? month}) async => [
+        {
+          'event_name': 'Sholat Dzuhur',
+          'group_category': 'sholat',
+          'time_label': '12:00',
+          'tapped_at': '2026-12-14 12:00:00',
+          'device_name': 'Masjid',
+          'status': 'on_time',
+        },
       ];
 
   @override

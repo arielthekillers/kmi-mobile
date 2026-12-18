@@ -14,6 +14,7 @@ class _MenuFeature {
   final String id;
   final String label;
   final String category; // 'KMI', 'Pengasuhan', 'Lainnya'
+  final List<String> extraCategories;
   final IconData icon;
   final Color color;
   final int? targetTab;
@@ -23,11 +24,15 @@ class _MenuFeature {
     required this.id,
     required this.label,
     required this.category,
+    this.extraCategories = const [],
     required this.icon,
     required this.color,
     this.targetTab,
     this.isComingSoon = false,
   });
+
+  bool matchesCategory(String cat) =>
+      category == cat || extraCategories.contains(cat);
 }
 
 const List<_MenuFeature> _allMenuFeatures = [
@@ -35,6 +40,7 @@ const List<_MenuFeature> _allMenuFeatures = [
     id: 'presensi',
     label: 'Riwayat\nPresensi',
     category: 'Pengasuhan',
+    extraCategories: ['KMI'],
     icon: Icons.fingerprint_rounded,
     color: Color(0xFF059669),
     targetTab: 1,
@@ -200,7 +206,7 @@ class DashboardTabState extends State<DashboardTab> {
       });
       return sorted.take(8).toList();
     }
-    return _allMenuFeatures.where((f) => f.category == _selectedCat).toList();
+    return _allMenuFeatures.where((f) => f.matchesCategory(_selectedCat)).toList();
   }
 
   void _onTapFeature(_MenuFeature f) {
