@@ -339,14 +339,35 @@ class JadwalTabState extends State<JadwalTab> {
                                   const SizedBox(height: 14),
                                   ...List.generate(items.length, (i) {
                                     final it = items[i];
+                                    final isSub = it['is_substitute'] == true;
+                                    final origTeacher =
+                                        it['original_teacher_name']
+                                                ?.toString() ??
+                                            '';
+                                    final subDateLabel =
+                                        it['substitute_date_label']
+                                                ?.toString() ??
+                                            '';
                                     final kelasText =
                                         '${it['tingkat'] ?? '-'}-${it['abjad'] ?? '-'}';
-                                    final cardBg = isDark
-                                        ? const Color(0xFF161B22)
-                                        : const Color(0xFFF8FAFC);
-                                    final cardBorder = isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.grey.shade200;
+                                    const subAccent = Color(0xFFD97706);
+                                    final accentColor =
+                                        isSub ? subAccent : cs.primary;
+                                    final stripColor =
+                                        isSub ? subAccent : preset.seedColor;
+                                    final cardBg = isSub
+                                        ? subAccent.withValues(
+                                            alpha: isDark ? 0.13 : 0.06)
+                                        : (isDark
+                                            ? const Color(0xFF161B22)
+                                            : const Color(0xFFF8FAFC));
+                                    final cardBorder = isSub
+                                        ? subAccent.withValues(
+                                            alpha: isDark ? 0.48 : 0.40)
+                                        : (isDark
+                                            ? Colors.white
+                                                .withValues(alpha: 0.08)
+                                            : Colors.grey.shade200);
 
                                     return Container(
                                       margin: const EdgeInsets.only(bottom: 12),
@@ -374,7 +395,7 @@ class JadwalTabState extends State<JadwalTab> {
                                             children: [
                                               Container(
                                                 width: 4.5,
-                                                color: preset.seedColor,
+                                                color: stripColor,
                                               ),
                                               Expanded(
                                                 child: Padding(
@@ -388,38 +409,77 @@ class JadwalTabState extends State<JadwalTab> {
                                                               CrossAxisAlignment
                                                                   .start,
                                                           children: [
-                                                            Container(
-                                                              padding: const EdgeInsets
-                                                                  .symmetric(
-                                                                horizontal: 9,
-                                                                vertical: 3,
-                                                              ),
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: cs
-                                                                    .primary
-                                                                    .withValues(
-                                                                        alpha: isDark
-                                                                            ? 0.18
-                                                                            : 0.10),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
+                                                            Wrap(
+                                                              spacing: 6,
+                                                              runSpacing: 4,
+                                                              crossAxisAlignment:
+                                                                  WrapCrossAlignment
+                                                                      .center,
+                                                              children: [
+                                                                Container(
+                                                                  padding: const EdgeInsets
+                                                                      .symmetric(
+                                                                    horizontal:
+                                                                        9,
+                                                                    vertical: 3,
+                                                                  ),
+                                                                  decoration:
+                                                                      BoxDecoration(
+                                                                    color: accentColor
+                                                                        .withValues(
+                                                                            alpha:
+                                                                                isDark ? 0.20 : 0.12),
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
                                                                             7),
-                                                              ),
-                                                              child: Text(
-                                                                'Jam ${it['hour']}',
-                                                                style:
-                                                                    TextStyle(
-                                                                  fontSize:
-                                                                      11.5,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w800,
-                                                                  color: cs
-                                                                      .primary,
+                                                                  ),
+                                                                  child: Text(
+                                                                    'Jam ${it['hour']}',
+                                                                    style:
+                                                                        TextStyle(
+                                                                      fontSize:
+                                                                          11.5,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w800,
+                                                                      color:
+                                                                          accentColor,
+                                                                    ),
+                                                                  ),
                                                                 ),
-                                                              ),
+                                                                if (isSub)
+                                                                  Container(
+                                                                    padding: const EdgeInsets
+                                                                        .symmetric(
+                                                                      horizontal:
+                                                                          8,
+                                                                      vertical:
+                                                                          3,
+                                                                    ),
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      color: subAccent
+                                                                          .withValues(
+                                                                              alpha: isDark ? 0.25 : 0.15),
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              7),
+                                                                    ),
+                                                                    child:
+                                                                        const Text(
+                                                                      'Pengganti',
+                                                                      style:
+                                                                          TextStyle(
+                                                                        fontSize:
+                                                                            10.5,
+                                                                        fontWeight:
+                                                                            FontWeight.w800,
+                                                                        color:
+                                                                            subAccent,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                              ],
                                                             ),
                                                             const SizedBox(
                                                                 height: 8),
@@ -437,6 +497,34 @@ class JadwalTabState extends State<JadwalTab> {
                                                                     -0.1,
                                                               ),
                                                             ),
+                                                            if (isSub &&
+                                                                (origTeacher
+                                                                        .isNotEmpty ||
+                                                                    subDateLabel
+                                                                        .isNotEmpty)) ...[
+                                                              const SizedBox(
+                                                                  height: 4),
+                                                              Text(
+                                                                origTeacher
+                                                                        .isNotEmpty
+                                                                    ? 'Menggantikan $origTeacher${subDateLabel.isNotEmpty ? ' • $subDateLabel' : ''}'
+                                                                    : subDateLabel,
+                                                                style:
+                                                                    TextStyle(
+                                                                  fontSize:
+                                                                      11.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: isDark
+                                                                      ? Colors
+                                                                          .amber
+                                                                          .shade300
+                                                                      : const Color(
+                                                                          0xFFB45309),
+                                                                ),
+                                                              ),
+                                                            ],
                                                           ],
                                                         ),
                                                       ),
@@ -449,11 +537,11 @@ class JadwalTabState extends State<JadwalTab> {
                                                         ),
                                                         decoration:
                                                             BoxDecoration(
-                                                          color: cs.primary
+                                                          color: accentColor
                                                               .withValues(
                                                                   alpha: isDark
-                                                                      ? 0.14
-                                                                      : 0.08),
+                                                                      ? 0.16
+                                                                      : 0.09),
                                                           borderRadius:
                                                               BorderRadius
                                                                   .circular(12),
@@ -464,7 +552,7 @@ class JadwalTabState extends State<JadwalTab> {
                                                             fontSize: 16,
                                                             fontWeight:
                                                                 FontWeight.w800,
-                                                            color: cs.primary,
+                                                            color: accentColor,
                                                             letterSpacing: -0.3,
                                                           ),
                                                         ),

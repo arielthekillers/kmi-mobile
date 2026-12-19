@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 
 @pragma('vm:entry-point')
@@ -84,15 +85,18 @@ class PushNotificationService {
             ),
           );
         }
+        await _invalidateJadwalCache();
         onNotificationReceived?.call();
       });
 
-      FirebaseMessaging.onMessageOpenedApp.listen((_) {
+      FirebaseMessaging.onMessageOpenedApp.listen((_) async {
+        await _invalidateJadwalCache();
         onNotificationOpened?.call();
       });
 
       final initialMsg = await FirebaseMessaging.instance.getInitialMessage();
       if (initialMsg != null) {
+        await _invalidateJadwalCache();
         onNotificationOpened?.call();
       }
 
@@ -110,6 +114,13 @@ class PushNotificationService {
     } catch (e) {
       debugPrint('PushNotificationService init skipped: $e');
     }
+  }
+
+  Future<void> _invalidateJadwalCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('jadwal_cache');
+    } catch (_) {}
   }
 
   Future<void> syncTokenWithServer(ApiService api) async {
