@@ -9,6 +9,7 @@ import 'kalender_akademik_page.dart';
 import 'notifications_page.dart';
 import 'berita_page.dart';
 import 'perkembangan_santri_page.dart';
+import 'piket_keliling_page.dart';
 
 class _MenuFeature {
   final String id;
@@ -102,11 +103,10 @@ const List<_MenuFeature> _allMenuFeatures = [
   ),
   _MenuFeature(
     id: 'piket',
-    label: 'Jadwal\nPiket',
+    label: 'Piket\nKeliling',
     category: 'KMI',
     icon: Icons.assignment_ind_rounded,
     color: Color(0xFF7C3AED),
-    isComingSoon: true,
   ),
   _MenuFeature(
     id: 'muwajjah',
@@ -233,6 +233,21 @@ class DashboardTabState extends State<DashboardTab> {
           builder: (_) => PerkembanganSantriPage(
             api: widget.api,
             themeController: widget.themeController,
+          ),
+        ),
+      );
+      return;
+    }
+    if (f.id == 'piket') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PiketKelilingPage(
+            api: widget.api,
+            themeController: widget.themeController,
+            onOpenAbsensiMengajar: () {
+              Navigator.of(context).pop();
+              widget.onNavigateTab(3);
+            },
           ),
         ),
       );

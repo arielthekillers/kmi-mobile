@@ -457,4 +457,16 @@ class ApiService {
         },
         fallbackError: 'Gagal mengirim tanggapan',
       );
+
+  Future<Map<String, dynamic>> getPiketKeliling() =>
+      _get('/api/mobile/piket-keliling');
+
+  Future<Map<String, dynamic>> savePiketAttendance(
+    Map<String, dynamic> payload,
+  ) =>
+      _postJson(
+        '/api/mobile/piket-keliling/store',
+        body: payload,
+        fallbackError: 'Gagal menyimpan absensi piket',
+      );
 }
